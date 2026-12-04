@@ -35,6 +35,7 @@ class ToolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(app, 'EXPORTS', Path(folder)):
             result = app.export(data, ['abc'], 'en', lambda _: None)
             text = (Path(folder) / result['filename']).read_text(encoding='utf-8')
+        self.assertEqual(result['available'], 1)
         self.assertEqual(text, 'Channel Name:- A channel\n\nTitle:- A title\nViews:- 1200\nTranscript:-\nA transcript\n\n')
 
     @patch('app.fetch_transcript', return_value='[Transcript unavailable in selected language]')
@@ -54,6 +55,16 @@ class ToolTests(unittest.TestCase):
             result = app.export(data, ['abc'], 'en', lambda _: None)
             saved = (Path(folder) / result['filename']).read_text(encoding='utf-8')
         self.assertIn('Views:- ~1000\nTranscript:-\nFallback caption', saved)
+
+    @patch('app.fetch_transcript', side_effect=RuntimeError('403 Client Error'))
+    @patch('app.get_video', side_effect=RuntimeError('YouTube blocked metadata'))
+    def test_blocked_export_is_not_counted(self, get_video, fetch_transcript):
+        data = {'channel': 'A channel', 'videos': [{'id': 'abc', 'title': 'A title'}]}
+        with tempfile.TemporaryDirectory() as folder, patch.object(app, 'EXPORTS', Path(folder)):
+            result = app.export(data, ['abc'], 'en', lambda _: None)
+            saved = (Path(folder) / result['filename']).read_text(encoding='utf-8')
+        self.assertEqual(result['available'], 0)
+        self.assertIn('[Transcript unavailable: YouTube blocked requests from this server]', saved)
 
 
 if __name__ == '__main__':
