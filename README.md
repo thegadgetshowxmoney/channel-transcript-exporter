@@ -17,7 +17,7 @@ The output has one `Channel Name:-` line, followed by `Title:-`, `Views:-`, and 
 
 GitHub Pages cannot run this Python server. The included `render.yaml` configures a Render Python web service. Connect the GitHub repository in Render and create a Blueprint from the repository. Render installs yt-dlp and sets `PORT` for the service. Files in `exports/` are temporary on Render's free service; download the TXT as soon as it finishes.
 
-YouTube can limit extraction or omit captions. The app tries yt-dlp first and then youtube-transcript-api for captions. On cloud hosts, YouTube may block exact video metadata; `Views:- ~1000000` means the approximate count from the channel listing. If captions are blocked or absent too, the file marks that video as unavailable and continues. Channel scanning may take time for large channels. This tool exports text only and does not download video or audio.
+YouTube can limit extraction or omit captions. The app tries yt-dlp first and then youtube-transcript-api for captions. On cloud hosts, YouTube may block exact video metadata and all caption requests. `Views:- ~1000000` means the approximate count from the channel listing. The export status shows how many transcripts were actually fetched; when none succeeded, the app does not automatically download the error report. Running locally can work when cloud requests are blocked, but captions still depend on YouTube availability. Channel scanning may take time for large channels. This tool exports text only and does not download video or audio.
 
 ## Tests
 
