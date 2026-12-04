@@ -94,7 +94,12 @@ def clean_vtt(content: str) -> str:
 
 def get_video(vid: str, languages: str = "en.*,en") -> tuple[dict, str]:
     url = f"https://www.youtube.com/watch?v={vid}"
-    meta = ytdlp("--skip-download", url)
+    try:
+        meta = ytdlp("--skip-download", url)
+    except RuntimeError as exc:
+        if "Failed to extract any player response" not in str(exc):
+            raise
+        meta = ytdlp("--extractor-args", "youtube:player_client=web_embedded", "--skip-download", url)
     tracks = meta.get("subtitles") or {}
     automatic = meta.get("automatic_captions") or {}
     choices = [x.strip() for x in languages.split(",") if x.strip()]
