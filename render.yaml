@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: channel-transcript-exporter
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
