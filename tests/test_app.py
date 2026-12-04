@@ -37,6 +37,14 @@ class ToolTests(unittest.TestCase):
             text = (Path(folder) / result['filename']).read_text(encoding='utf-8')
         self.assertEqual(text, 'Channel Name:- A channel\n\nTitle:- A title\nViews:- 1200\nTranscript:-\nA transcript\n\n')
 
+    @patch('app.ytdlp')
+    def test_embedded_client_fallback(self, ytdlp):
+        ytdlp.side_effect = [RuntimeError('Failed to extract any player response'), {'title': 'Video', 'view_count': 10}]
+        meta, transcript = app.get_video('abc')
+        self.assertEqual(meta['view_count'], 10)
+        self.assertEqual(transcript, '[Transcript unavailable in selected language]')
+        self.assertIn('youtube:player_client=web_embedded', ytdlp.call_args.args)
+
 
 if __name__ == '__main__':
     unittest.main()
