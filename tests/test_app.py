@@ -1,0 +1,36 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import app
+
+
+class ToolTests(unittest.TestCase):
+    def test_channel_url(self):
+        self.assertEqual(app.channel_url('https://www.youtube.com/@example/videos'), 'https://www.youtube.com/@example')
+        with self.assertRaises(ValueError):
+            app.channel_url('https://youtube.com.evil.example/@example')
+
+    def test_vtt_cleanup(self):
+        vtt = 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n<c>Hello &amp; welcome</c>\n\n00:00:02.000 --> 00:00:03.000\nHello &amp; welcome\n\n00:00:03.000 --> 00:00:04.000\nNext line'
+        self.assertEqual(app.clean_vtt(vtt), 'Hello & welcome\nNext line')
+
+    @patch('app.video_entries')
+    def test_scan_tabs(self, entries):
+        entries.side_effect = [('Channel', [{'id': 'abc', 'title': 'Long'}]), ('Channel', [{'id': 'xyz', 'title': 'Short'}])]
+        data = app.scan('https://www.youtube.com/@example', lambda _: None)
+        self.assertEqual([(v['id'], v['kind']) for v in data['videos']], [('abc', 'long'), ('xyz', 'short')])
+
+    @patch('app.get_video')
+    def test_export_layout(self, get_video):
+        get_video.return_value = ({'title': 'A title', 'view_count': 1200}, 'A transcript')
+        data = {'channel': 'A channel', 'videos': [{'id': 'abc', 'title': 'A title'}]}
+        with tempfile.TemporaryDirectory() as folder, patch.object(app, 'EXPORTS', Path(folder)):
+            result = app.export(data, ['abc'], 'en', lambda _: None)
+            text = (Path(folder) / result['filename']).read_text(encoding='utf-8')
+        self.assertEqual(text, 'Channel Name:- A channel\n\nTitle:- A title\nViews:- 1200\nTranscript:-\nA transcript\n\n')
+
+
+if __name__ == '__main__':
+    unittest.main()
