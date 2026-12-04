@@ -22,6 +22,12 @@ class ToolTests(unittest.TestCase):
         data = app.scan('https://www.youtube.com/@example', lambda _: None)
         self.assertEqual([(v['id'], v['kind']) for v in data['videos']], [('abc', 'long'), ('xyz', 'short')])
 
+    @patch('app.video_entries')
+    def test_scan_without_shorts_tab(self, entries):
+        entries.side_effect = [('Channel', [{'id': 'abc', 'title': 'Long'}]), RuntimeError('This channel does not have a shorts tab')]
+        data = app.scan('https://www.youtube.com/@example', lambda _: None)
+        self.assertEqual([(v['id'], v['kind']) for v in data['videos']], [('abc', 'long')])
+
     @patch('app.get_video')
     def test_export_layout(self, get_video):
         get_video.return_value = ({'title': 'A title', 'view_count': 1200}, 'A transcript')
