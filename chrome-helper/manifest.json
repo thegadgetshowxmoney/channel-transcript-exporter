@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Channel Transcript Exporter Helper",
+  "version": "0.1.0",
+  "description": "Fetch selected public YouTube captions from your browser for Channel Transcript Exporter.",
+  "permissions": ["tabs", "scripting"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://*.googlevideo.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{
+    "matches": ["https://channel-transcript-exporter.onrender.com/*"],
+    "js": ["bridge.js"]
+  }]
+}
