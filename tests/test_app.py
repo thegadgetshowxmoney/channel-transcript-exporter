@@ -37,13 +37,23 @@ class ToolTests(unittest.TestCase):
             text = (Path(folder) / result['filename']).read_text(encoding='utf-8')
         self.assertEqual(text, 'Channel Name:- A channel\n\nTitle:- A title\nViews:- 1200\nTranscript:-\nA transcript\n\n')
 
+    @patch('app.fetch_transcript', return_value='[Transcript unavailable in selected language]')
     @patch('app.ytdlp')
-    def test_embedded_client_fallback(self, ytdlp):
+    def test_embedded_client_fallback(self, ytdlp, fetch_transcript):
         ytdlp.side_effect = [RuntimeError('Failed to extract any player response'), {'title': 'Video', 'view_count': 10}]
         meta, transcript = app.get_video('abc')
         self.assertEqual(meta['view_count'], 10)
         self.assertEqual(transcript, '[Transcript unavailable in selected language]')
         self.assertIn('youtube:player_client=web_embedded', ytdlp.call_args.args)
+
+    @patch('app.fetch_transcript', return_value='Fallback caption')
+    @patch('app.get_video', side_effect=RuntimeError('YouTube blocked metadata'))
+    def test_export_with_caption_fallback(self, get_video, fetch_transcript):
+        data = {'channel': 'A channel', 'videos': [{'id': 'abc', 'title': 'A title', 'view_count': 1000}]}
+        with tempfile.TemporaryDirectory() as folder, patch.object(app, 'EXPORTS', Path(folder)):
+            result = app.export(data, ['abc'], 'en', lambda _: None)
+            saved = (Path(folder) / result['filename']).read_text(encoding='utf-8')
+        self.assertIn('Views:- ~1000\nTranscript:-\nFallback caption', saved)
 
 
 if __name__ == '__main__':
