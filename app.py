@@ -55,7 +55,12 @@ def scan(raw: str, update) -> dict:
     name = "Unknown channel"
     for tab, kind in (("videos", "long"), ("shorts", "short")):
         update(f"Scanning {tab}…")
-        found_name, entries = video_entries(base, tab)
+        try:
+            found_name, entries = video_entries(base, tab)
+        except RuntimeError as exc:
+            if f"does not have a {tab} tab" in str(exc).lower():
+                continue
+            raise
         if found_name != "Unknown channel":
             name = found_name
         for item in entries:
@@ -67,6 +72,8 @@ def scan(raw: str, update) -> dict:
             videos[vid] = {"id": vid, "title": item.get("title") or vid,
                            "duration": item.get("duration"), "kind": kind,
                            "url": f"https://www.youtube.com/watch?v={vid}"}
+    if not videos:
+        raise RuntimeError("No public videos or Shorts found on this channel.")
     return {"channel": name, "url": base, "videos": list(videos.values())}
 
 
