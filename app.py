@@ -105,6 +105,13 @@ def fetch_transcript(vid: str, languages: str) -> str:
     return "[Transcript unavailable in selected language]"
 
 
+def caption_error(exc: Exception) -> str:
+    message = str(exc)
+    if "403" in message or "RequestBlocked" in message or "Sign in to confirm" in message:
+        return "[Transcript unavailable: YouTube blocked requests from this server]"
+    return f"[Could not fetch transcript: {message.splitlines()[0][:200]}]"
+
+
 def get_video(vid: str, languages: str = "en.*,en") -> tuple[dict, str]:
     url = f"https://www.youtube.com/watch?v={vid}"
     try:
@@ -129,14 +136,20 @@ def get_video(vid: str, languages: str = "en.*,en") -> tuple[dict, str]:
         if selected:
             break
     if not selected:
-        return meta, fetch_transcript(vid, languages)
+        try:
+            return meta, fetch_transcript(vid, languages)
+        except Exception as exc:
+            return meta, caption_error(exc)
     from urllib.request import Request, urlopen
     request = Request(selected["url"], headers={"User-Agent": "Mozilla/5.0"})
     try:
         with urlopen(request, timeout=90) as response:
             return meta, clean_vtt(response.read().decode("utf-8", errors="replace")) or "[Transcript empty]"
     except Exception:
-        return meta, fetch_transcript(vid, languages)
+        try:
+            return meta, fetch_transcript(vid, languages)
+        except Exception as exc:
+            return meta, caption_error(exc)
 
 
 def safe_name(value: str) -> str:
@@ -153,6 +166,7 @@ def export(scan_data: dict, ids: list[str], language: str, update) -> dict:
     EXPORTS.mkdir(exist_ok=True)
     filename = safe_name(scan_data["channel"]) + "_" + datetime.now().strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:6] + ".txt"
     output = EXPORTS / filename
+    available = 0
     with output.open("w", encoding="utf-8") as file:
         file.write(f"Channel Name:- {scan_data['channel']}\n\n")
         for index, vid in enumerate(chosen, 1):
@@ -162,17 +176,19 @@ def export(scan_data: dict, ids: list[str], language: str, update) -> dict:
                 meta, transcript = get_video(vid, language)
                 title = meta.get("title") or video["title"]
                 views = meta.get("view_count")
-            except Exception as exc:
+            except Exception:
                 title = video["title"]
                 scan_views = video.get("view_count")
                 views = f"~{scan_views}" if scan_views is not None else None
                 try:
                     transcript = fetch_transcript(vid, language)
                 except Exception as fallback_exc:
-                    transcript = f"[Could not fetch transcript: {fallback_exc}]"
+                    transcript = caption_error(fallback_exc)
+            if not transcript.startswith(("[Transcript unavailable", "[Transcript empty]", "[Could not fetch transcript")):
+                available += 1
             file.write(f"Title:- {title}\nViews:- {views if views is not None else 'Unavailable'}\nTranscript:-\n{transcript}\n\n")
             file.flush()
-    return {"filename": filename, "count": len(chosen)}
+    return {"filename": filename, "count": len(chosen), "available": available}
 
 
 def start_job(kind: str, payload: dict) -> str:
