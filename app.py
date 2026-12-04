@@ -70,7 +70,7 @@ def scan(raw: str, update) -> dict:
             if not vid:
                 continue
             videos[vid] = {"id": vid, "title": item.get("title") or vid,
-                           "duration": item.get("duration"), "kind": kind,
+                           "duration": item.get("duration"), "view_count": item.get("view_count"), "kind": kind,
                            "url": f"https://www.youtube.com/watch?v={vid}"}
     if not videos:
         raise RuntimeError("No public videos or Shorts found on this channel.")
@@ -90,6 +90,19 @@ def clean_vtt(content: str) -> str:
             lines.append(line)
             previous = line
     return "\n".join(lines)
+
+
+def fetch_transcript(vid: str, languages: str) -> str:
+    from youtube_transcript_api import YouTubeTranscriptApi
+    transcripts = list(YouTubeTranscriptApi().list(vid))
+    preferences = [x.strip() for x in languages.split(",") if x.strip()]
+    for generated in (False, True):
+        for preferred in preferences:
+            for track in transcripts:
+                if track.is_generated == generated and re.fullmatch(preferred, track.language_code, re.I):
+                    lines = [html.unescape(segment.text).strip() for segment in track.fetch()]
+                    return "\n".join(x for x in lines if x) or "[Transcript empty]"
+    return "[Transcript unavailable in selected language]"
 
 
 def get_video(vid: str, languages: str = "en.*,en") -> tuple[dict, str]:
@@ -116,11 +129,14 @@ def get_video(vid: str, languages: str = "en.*,en") -> tuple[dict, str]:
         if selected:
             break
     if not selected:
-        return meta, "[Transcript unavailable in selected language]"
+        return meta, fetch_transcript(vid, languages)
     from urllib.request import Request, urlopen
     request = Request(selected["url"], headers={"User-Agent": "Mozilla/5.0"})
-    with urlopen(request, timeout=90) as response:
-        return meta, clean_vtt(response.read().decode("utf-8", errors="replace")) or "[Transcript empty]"
+    try:
+        with urlopen(request, timeout=90) as response:
+            return meta, clean_vtt(response.read().decode("utf-8", errors="replace")) or "[Transcript empty]"
+    except Exception:
+        return meta, fetch_transcript(vid, languages)
 
 
 def safe_name(value: str) -> str:
@@ -147,7 +163,13 @@ def export(scan_data: dict, ids: list[str], language: str, update) -> dict:
                 title = meta.get("title") or video["title"]
                 views = meta.get("view_count")
             except Exception as exc:
-                title, views, transcript = video["title"], None, f"[Could not fetch transcript: {exc}]"
+                title = video["title"]
+                scan_views = video.get("view_count")
+                views = f"~{scan_views}" if scan_views is not None else None
+                try:
+                    transcript = fetch_transcript(vid, language)
+                except Exception as fallback_exc:
+                    transcript = f"[Could not fetch transcript: {fallback_exc}]"
             file.write(f"Title:- {title}\nViews:- {views if views is not None else 'Unavailable'}\nTranscript:-\n{transcript}\n\n")
             file.flush()
     return {"filename": filename, "count": len(chosen)}
