@@ -5,7 +5,7 @@ A local browser tool to scan a YouTube channel's Videos and Shorts tabs, select 
 ## Setup
 
 1. Install Python 3.10 or newer.
-2. Install yt-dlp: `python -m pip install -U yt-dlp`
+2. Install dependencies: `python -m pip install -r requirements.txt`
 3. Run: `python app.py` (or double-click `start.bat` on Windows).
 4. Open the printed local URL (default `http://127.0.0.1:8765`).
 
@@ -17,7 +17,7 @@ The output has one `Channel Name:-` line, followed by `Title:-`, `Views:-`, and 
 
 GitHub Pages cannot run this Python server. The included `render.yaml` configures a Render Python web service. Connect the GitHub repository in Render and create a Blueprint from the repository. Render installs yt-dlp and sets `PORT` for the service. Files in `exports/` are temporary on Render's free service; download the TXT as soon as it finishes.
 
-YouTube can limit extraction or omit captions. In those cases, the file marks the unavailable transcript or failed video, and continues with the rest. Channel scanning may take time for large channels. This tool exports text only and does not download video or audio.
+YouTube can limit extraction or omit captions. The app tries yt-dlp first and then youtube-transcript-api for captions. On cloud hosts, YouTube may block exact video metadata; `Views:- ~1000000` means the approximate count from the channel listing. If captions are blocked or absent too, the file marks that video as unavailable and continues. Channel scanning may take time for large channels. This tool exports text only and does not download video or audio.
 
 ## Tests
 
